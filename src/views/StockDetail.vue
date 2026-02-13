@@ -107,6 +107,82 @@
           </div>
         </div>
       </div>
+
+      <!-- Market Data Card (from MarketStack) -->
+      <div class="bg-white rounded-lg shadow p-6 mt-6">
+        <div class="flex items-center justify-between mb-6">
+          <h3 class="text-xl font-bold text-gray-900">Market Data (End of Day)</h3>
+          <button
+            @click="loadMarketData"
+            :disabled="stockStore.eodLoading"
+            class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 transition-colors"
+          >
+            {{ stockStore.eodLoading ? 'Loading...' : 'Refresh' }}
+          </button>
+        </div>
+
+        <!-- Loading State -->
+        <div v-if="stockStore.eodLoading" class="text-center py-8">
+          <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+          <p class="mt-2 text-gray-600">Fetching market data...</p>
+        </div>
+
+        <!-- Error State -->
+        <div v-else-if="stockStore.eodError" class="bg-red-50 border border-red-200 rounded-lg p-4">
+          <p class="text-red-700">{{ stockStore.eodError }}</p>
+        </div>
+
+        <!-- Market Data Display -->
+        <div v-else-if="stockStore.selectedStockEOD" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="bg-gray-50 rounded-lg p-4">
+            <p class="text-sm text-gray-600 mb-2">Open</p>
+            <p class="text-2xl font-bold text-gray-900">${{ stockStore.selectedStockEOD.open.toFixed(2) }}</p>
+          </div>
+          <div class="bg-gray-50 rounded-lg p-4">
+            <p class="text-sm text-gray-600 mb-2">High</p>
+            <p class="text-2xl font-bold text-green-600">${{ stockStore.selectedStockEOD.high.toFixed(2) }}</p>
+          </div>
+          <div class="bg-gray-50 rounded-lg p-4">
+            <p class="text-sm text-gray-600 mb-2">Low</p>
+            <p class="text-2xl font-bold text-red-600">${{ stockStore.selectedStockEOD.low.toFixed(2) }}</p>
+          </div>
+          <div class="bg-gray-50 rounded-lg p-4">
+            <p class="text-sm text-gray-600 mb-2">Close</p>
+            <p class="text-2xl font-bold text-blue-600">${{ stockStore.selectedStockEOD.close.toFixed(2) }}</p>
+          </div>
+
+          <div class="bg-gray-50 rounded-lg p-4 md:col-span-2">
+            <p class="text-sm text-gray-600 mb-2">Volume</p>
+            <p class="text-2xl font-bold text-gray-900">{{ formatNumber(stockStore.selectedStockEOD.volume) }}</p>
+          </div>
+          <div class="bg-gray-50 rounded-lg p-4 md:col-span-2">
+            <p class="text-sm text-gray-600 mb-2">Adjusted Close</p>
+            <p class="text-2xl font-bold text-gray-900">${{ stockStore.selectedStockEOD.adj_close.toFixed(2) }}</p>
+          </div>
+
+          <div class="bg-gray-50 rounded-lg p-4">
+            <p class="text-sm text-gray-600 mb-2">Dividend</p>
+            <p class="text-2xl font-bold text-gray-900">${{ stockStore.selectedStockEOD.dividend.toFixed(2) }}</p>
+          </div>
+          <div class="bg-gray-50 rounded-lg p-4">
+            <p class="text-sm text-gray-600 mb-2">Split Factor</p>
+            <p class="text-2xl font-bold text-gray-900">{{ stockStore.selectedStockEOD.split_factor }}</p>
+          </div>
+          <div class="bg-gray-50 rounded-lg p-4">
+            <p class="text-sm text-gray-600 mb-2">Exchange</p>
+            <p class="text-2xl font-bold text-gray-900">{{ stockStore.selectedStockEOD.exchange }}</p>
+          </div>
+          <div class="bg-gray-50 rounded-lg p-4">
+            <p class="text-sm text-gray-600 mb-2">Date</p>
+            <p class="text-lg font-bold text-gray-900">{{ formatDateShort(stockStore.selectedStockEOD.date) }}</p>
+          </div>
+        </div>
+
+        <!-- No Data State -->
+        <div v-else class="text-center py-8 text-gray-600">
+          <p>Click "Refresh" to load market data for {{ stock.ticker }}</p>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -150,6 +226,25 @@ function formatDate(dateString: string): string {
   })
 }
 
+function formatDateShort(dateString: string): string {
+  const date = new Date(dateString)
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
+  })
+}
+
+function formatNumber(num: number): string {
+  return new Intl.NumberFormat('en-US').format(Math.round(num))
+}
+
+function loadMarketData() {
+  if (stock.value) {
+    stockStore.fetchStockEOD(stock.value.ticker)
+  }
+}
+
 // Fetch stocks if not already loaded
 onMounted(() => {
   if (stockStore.stocks.length === 0) {
@@ -157,11 +252,14 @@ onMounted(() => {
   }
 })
 
-// Watch for stock not found and redirect
+// Watch for stock changes and auto-load market data
 watch(
   () => stock.value,
   (newStock) => {
-    if (newStock === undefined && stockStore.stocks.length > 0) {
+    if (newStock && !stockStore.selectedStockEOD) {
+      // Auto-load market data when stock detail page loads
+      stockStore.fetchStockEOD(newStock.ticker)
+    } else if (newStock === undefined && stockStore.stocks.length > 0) {
       router.push('/')
     }
   },

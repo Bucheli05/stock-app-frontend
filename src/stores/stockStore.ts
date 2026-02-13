@@ -16,15 +16,37 @@ export interface Stock {
     created_at: string
 }
 
+export interface EODData {
+    open: number
+    high: number
+    low: number
+    close: number
+    volume: number
+    adj_high: number
+    adj_low: number
+    adj_close: number
+    adj_open: number
+    adj_volume: number
+    split_factor: number
+    dividend: number
+    symbol: string
+    exchange: string
+    date: string
+}
+
 export const useStockStore = defineStore('stock', () => {
     // State
     const stocks = ref<Stock[]>([])
     const loading = ref(false)
     const error = ref<string | null>(null)
     const watchlist = ref<string[]>([])
+    const selectedStockEOD = ref<EODData | null>(null)
+    const eodLoading = ref(false)
+    const eodError = ref<string | null>(null)
 
     // API URL
     const API_URL = 'http://localhost:8080/stocks'
+    const STOCK_EOD_URL = 'http://localhost:8080/stock'
 
     // Actions
     async function fetchStocks() {
@@ -42,6 +64,26 @@ export const useStockStore = defineStore('stock', () => {
             console.error('Error fetching stocks:', e)
         } finally {
             loading.value = false
+        }
+    }
+
+    // Fetch EOD data for a specific stock symbol
+    async function fetchStockEOD(symbol: string) {
+        eodLoading.value = true
+        eodError.value = null
+        selectedStockEOD.value = null
+        try {
+            const response = await fetch(`${STOCK_EOD_URL}/${symbol}`)
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`)
+            }
+            const data = await response.json()
+            selectedStockEOD.value = data
+        } catch (e) {
+            eodError.value = e instanceof Error ? e.message : `Failed to fetch EOD data for ${symbol}`
+            console.error('Error fetching EOD data:', e)
+        } finally {
+            eodLoading.value = false
         }
     }
 
@@ -86,7 +128,11 @@ export const useStockStore = defineStore('stock', () => {
         topGainers,
         topLosers,
         watchlistStocks,
+        selectedStockEOD,
+        eodLoading,
+        eodError,
         fetchStocks,
+        fetchStockEOD,
         addToWatchlist,
         removeFromWatchlist
     }
